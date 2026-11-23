@@ -168,6 +168,8 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 /* Amended onto */
 .menu-btn .mi.i-amd { stroke: #6B3FA0; }
 .menu-btn .mi.i-watch { stroke: #B3541E; }
+.menu-btn .mi.i-pad { stroke: #2F6F8F; }
+#padText { min-height: 55vh; font-size: 17px; line-height: 1.45; }
 #loginCard input[type="text"], #loginCard input[type="password"], #settingsCard input[type="text"] { width: 100%; height: 46px; padding: 0 12px; font-size: 18px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
 #liMsg, #stMsg { min-height: 1.4em; font-weight: 600; }
 .topbtns { display: flex; gap: 8px; }
@@ -211,7 +213,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 <div class="band top">
   <div class="in">
     <p class="eyebrow">Missouri General Assembly</p>
-    <div class="brand"><div class="logo"><h1>Bill Tracker</h1></div><div class="topbtns"><button class="btn small" id="setBtn" type="button" hidden>Settings</button><button class="btn small" id="homeBtn" type="button" hidden>Home</button></div></div>
+    <div class="brand"><div class="logo"><h1>Bill Tracker</h1></div><div class="topbtns"><button class="btn small" id="padBtn" type="button" hidden>Notepad</button><button class="btn small" id="setBtn" type="button" hidden>Settings</button><button class="btn small" id="homeBtn" type="button" hidden>Home</button></div></div>
     <button class="btn small ghost" id="backBtn" type="button" hidden>Back to list</button>
     <form id="lookup" autocomplete="off">
       <div class="lk">Look up a bill</div>
@@ -237,6 +239,12 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       <button class="btn" id="liGo" type="button">Sign in</button>
       <p class="hint" id="liMsg" role="status"></p>
       <p class="hint">Your votes and notes show only to you in this app. They are stored in a Google Sheet that Jeff Farnan owns, so he can technically read them.</p>
+    </section>
+
+    <section class="card" id="padCard" hidden>
+      <h3>Notepad</h3>
+      <textarea id="padText" aria-label="Notepad" placeholder="Quick notes. They save by themselves and show only to you." maxlength="20000"></textarea>
+      <p class="hint" id="padStat" role="status"></p>
     </section>
 
     <section class="card" id="settingsCard" hidden>
@@ -274,6 +282,10 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
         <button type="button" class="menu-btn" data-go="watch">
           <svg class="mi i-watch" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
           <span class="mt"><span class="mtt">Bills to Watch</span><span class="mtd">Bills you are keeping an eye on</span></span><span class="mn" data-count="watch">0</span>
+        </button>
+        <button type="button" class="menu-btn" id="menuPad">
+          <svg class="mi i-pad" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+          <span class="mt"><span class="mtt">Notepad</span><span class="mtd">Quick notes, just for you</span></span>
         </button>
       </div>
     </section>
@@ -833,6 +845,8 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     var names = listNames();
     $('loginCard').hidden = v !== 'login';
     $('settingsCard').hidden = v !== 'settings';
+    $('padCard').hidden = v !== 'pad';
+    $('padBtn').hidden = v === 'login' || v === 'pad';
     $('setBtn').hidden = v !== 'home';
     $('lookup').hidden = v !== 'home';
     $('homeBtn').hidden = v === 'home' || v === 'login';
@@ -1220,6 +1234,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 
   function signOut(msg) {
     flush();
+    padSave();
     clearTimeout(state.timer);
     state.signedIn = false;
     state.creds = null;
@@ -1232,6 +1247,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     state.loaded = false;
     state.tab = 'all';
     state.view = 'login';
+    pad.loaded = false; pad.dirty = false; $('padText').value = '';
     remember(null);
     showMsg('');
     $('liPin').value = '';
@@ -1269,6 +1285,62 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       $('stMsg').textContent = err.message;
     }).then(function () { $('stSave').disabled = false; });
   });
+
+  // ---------- notepad ----------
+  var pad = { loaded: false, dirty: false, timer: null, saving: false };
+
+  function padSave() {
+    clearTimeout(pad.timer);
+    if (!pad.dirty || pad.saving || !state.signedIn) return;
+    var text = $('padText').value;
+    pad.dirty = false;
+    pad.saving = true;
+    $('padStat').textContent = 'Saving...';
+    api({ action: 'notepad', text: text }).then(function () {
+      $('padStat').textContent = pad.dirty ? 'Saving...' : 'Saved.';
+    }).catch(function (err) {
+      pad.dirty = true;
+      $('padStat').textContent = 'Not saved: ' + err.message + ' Will retry.';
+      pad.timer = setTimeout(padSave, 8000);
+    }).then(function () {
+      pad.saving = false;
+      if (pad.dirty && !pad.timer) pad.timer = setTimeout(padSave, 1500);
+    });
+  }
+
+  function openPad() {
+    flush();
+    $('delConfirm').hidden = true;
+    state.view = 'pad';
+    renderAll(false);
+    $('main').scrollTop = 0;
+    if (!pad.loaded) {
+      $('padText').disabled = true;
+      $('padStat').textContent = 'Loading...';
+      api({ action: 'notepad' }).then(function (j) {
+        if (!pad.dirty) $('padText').value = j.text || '';
+        pad.loaded = true;
+        $('padStat').textContent = '';
+      }).catch(function (err) {
+        $('padStat').textContent = err.message + ' Close the notepad and open it again.';
+      }).then(function () { $('padText').disabled = false; });
+    } else {
+      $('padStat').textContent = '';
+    }
+    $('padText').focus();
+  }
+
+  $('padText').addEventListener('input', function () {
+    pad.dirty = true;
+    $('padStat').textContent = '';
+    clearTimeout(pad.timer);
+    pad.timer = setTimeout(padSave, 1200);
+  });
+  $('padBtn').addEventListener('click', openPad);
+  $('menuPad').addEventListener('click', openPad);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) padSave(); });
+  window.addEventListener('pagehide', padSave);
+  $('homeBtn').addEventListener('click', padSave);
 
   renderAll(false);
   (function start() {
