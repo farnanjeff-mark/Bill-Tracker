@@ -188,14 +188,12 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 #amendAdd { display: flex; flex-wrap: wrap; gap: 8px; }
 #amendNum { flex: 1 1 120px; min-width: 0; height: 46px; padding: 0 12px; font-size: 18px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
 /* Delete */
-#detail { position: relative; }
-#detail h2 { padding-right: 44px; }
 #myDesc { width: 100%; height: 44px; padding: 0 12px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
-#detail h2 { padding-right: 44px; }
 .rline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .rmine { flex: 1 1 140px; min-width: 0; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
-#delBtn { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; font-size: 22px; line-height: 1; background: transparent; border: 1px solid var(--field); border-radius: 8px; color: var(--muted); }
-#delConfirm { padding: 12px; border-radius: 8px; background: var(--err-bg); color: var(--err-fg); display: flex; flex-direction: column; gap: 10px; }
+#delCard { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; margin-top: 24px; }
+#delBtn { width: 40px; height: 40px; padding: 0; font-size: 22px; line-height: 1; background: transparent; border: 1px solid var(--field); border-radius: 8px; color: var(--muted); }
+#delConfirm { align-self: stretch; padding: 12px; border-radius: 8px; background: var(--err-bg); color: var(--err-fg); display: flex; flex-direction: column; gap: 10px; }
 #delConfirm p { margin: 0; font-weight: 700; }
 #delConfirm .acts { display: flex; gap: 8px; }
 .btn.danger { background: var(--sel-no); color: #fff; }
@@ -297,11 +295,6 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     <section class="card" id="detail" hidden>
       <h2 id="dTitle"></h2>
       <input type="text" id="myDesc" maxlength="80" autocomplete="off" aria-label="My description" placeholder="My description (for my reference)">
-      <button type="button" id="delBtn" aria-label="Delete this bill" title="Delete this bill">&#10005;</button>
-      <div id="delConfirm" hidden>
-        <p id="delText"></p>
-        <div class="acts"><button type="button" class="btn small danger" id="delYes">Delete</button><button type="button" class="btn small ghost" id="delNo">Cancel</button></div>
-      </div>
       <div class="carrier-note" id="carrierNote" hidden></div>
       <p class="status" id="dStatus" hidden></p>
       <div class="facts" id="dFacts" hidden>
@@ -371,6 +364,14 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       <p class="hint" id="vehMsg" role="status"></p>
       <div id="vehList"></div>
       <p class="hint">This is a judgment, not legal advice. Missouri's original-purpose and single-subject rules limit what an amendment can carry. Read the bill text and check with House Research before relying on any of these.</p>
+    </section>
+
+    <section class="card" id="delCard" hidden>
+      <div id="delConfirm" hidden>
+        <p id="delText"></p>
+        <div class="acts"><button type="button" class="btn small danger" id="delYes">Delete</button><button type="button" class="btn small ghost" id="delNo">Cancel</button></div>
+      </div>
+      <button type="button" id="delBtn" aria-label="Delete this bill" title="Delete this bill">&#10005;</button>
     </section>
 
     <section id="listWrap" hidden>
@@ -857,6 +858,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('listWrap').hidden = v !== 'list';
     $('detail').hidden = !b || v !== 'bill';
     $('noteCard').hidden = !b || v !== 'bill';
+    $('delCard').hidden = !b || v !== 'bill';
     $('amendCard').hidden = !b || v !== 'bill';
     $('empty').hidden = !!b || v !== 'bill';
     renderVehicles();
@@ -1017,6 +1019,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       ? 'Delete ' + b.number + ' for everyone? This removes the bill and every person\'s vote, notes and dates for it. This cannot be undone.'
       : 'Clear your vote, notes and dates for ' + b.number + '? The bill stays in the shared library.';
     $('delConfirm').hidden = false;
+    $('delConfirm').scrollIntoView({ block: 'center' });
   }
 
   function doDelete() {
