@@ -303,7 +303,6 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
         <p><span class="fl">Sponsor</span><span id="dSponsor"></span></p>
         <p><span class="fl">Where it is</span><span id="dWhere"></span></p>
       </div>
-      <p class="summary" id="dSummary"></p>
       <div class="sections">
         <details><summary>Pros and cons</summary><p id="sPros"></p></details>
         <details><summary>Questions to ask</summary><p id="sQuestions"></p></details>
@@ -887,7 +886,6 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('dSponsor').textContent = b.sponsor || (infoTried[state.selected] ? 'Not available.' : 'Loading...');
     $('dWhere').textContent = b.where || b.status || 'Loading...';
     var none = 'Not available.';
-    $('dSummary').textContent = b.summary || none;
     $('sPros').textContent = b.proscons || none;
     $('sQuestions').textContent = b.questions || none;
     $('sProcess').textContent = b.process || none;
