@@ -307,7 +307,6 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
         <details><summary>Pros and cons</summary><p id="sPros"></p></details>
         <details><summary>Questions to ask</summary><p id="sQuestions"></p></details>
         <details><summary>Where it is in the process</summary><p id="sProcess"></p></details>
-        <details><summary>Can it be amended onto other bills?</summary><p id="sAmend"></p></details>
       </div>
       <button class="btn small ghost" id="refresh" type="button">Update from LegiScan</button>
     </section>
@@ -889,7 +888,6 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('sPros').textContent = b.proscons || none;
     $('sQuestions').textContent = b.questions || none;
     $('sProcess').textContent = b.process || none;
-    $('sAmend').textContent = b.amend || none;
     if (force || (!state.dirty && !state.saving && !state.queue.length)) fillForm(b);
     else renderAmend();
   }
