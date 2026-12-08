@@ -189,7 +189,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 #amendNum { flex: 1 1 120px; min-width: 0; height: 46px; padding: 0 12px; font-size: 18px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
 /* Delete */
 #myDesc { width: 100%; height: 44px; padding: 0 12px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
-#myAbout { margin-top: 8px; min-height: 64px; font-size: 16px; line-height: 1.4; resize: vertical; }
+#myAbout { margin-top: 8px; min-height: 64px; font-size: 16px; line-height: 1.4; resize: none; overflow: hidden; }
 .rline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .rmine { flex: 1 1 140px; min-width: 0; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
 #delCard { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; margin-top: 24px; }
@@ -296,7 +296,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     <section class="card" id="detail" hidden>
       <h2 id="dTitle"></h2>
       <input type="text" id="myDesc" maxlength="80" autocomplete="off" aria-label="My description" placeholder="My description (for my reference)">
-      <textarea id="myAbout" rows="2" maxlength="400" aria-label="What this bill is about, in plain words" placeholder="What this bill is about, in plain words"></textarea>
+      <textarea id="myAbout" rows="3" maxlength="1200" aria-label="What this bill is about, in plain words" placeholder="What this bill is about, in plain words"></textarea>
       <div class="carrier-note" id="carrierNote" hidden></div>
       <p class="status" id="dStatus" hidden></p>
       <div class="facts" id="dFacts" hidden>
@@ -586,6 +586,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('notes').value = b.notes || '';
     $('myDesc').value = b.mydesc || '';
     $('myAbout').value = b.myabout || b.about || '';
+    sizeAbout();
     $('chkMine').checked = !!b.mine;
     $('chkCom').checked = !!b.committee;
     $('chkWatch').checked = isWatch(b);
@@ -860,6 +861,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('menu').hidden = v !== 'home';
     $('listWrap').hidden = v !== 'list';
     $('detail').hidden = !b || v !== 'bill';
+    if (b && v === 'bill') sizeAbout();
     $('noteCard').hidden = !b || v !== 'bill';
     $('delCard').hidden = !b || v !== 'bill';
     $('amendCard').hidden = !b || v !== 'bill';
@@ -928,7 +930,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       cur.where = nb.where || cur.where;
       cur.status = nb.status || cur.status;
       cur.about = nb.about || cur.about;
-      if (state.selected === id && !cur.myabout && !$('myAbout').value) $('myAbout').value = cur.about;
+      if (state.selected === id && !cur.myabout && !$('myAbout').value) { $('myAbout').value = cur.about; sizeAbout(); }
       if (state.selected === id) renderDetail(false);
     }).catch(function () {
       var cur = state.bills.get(id);
@@ -1081,6 +1083,13 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('foot').hidden = !t || state.view !== 'bill';
   }
 
+  // Grow the box to fit all of its text, so there is no scrolling inside it.
+  function sizeAbout() {
+    var el = $('myAbout');
+    el.style.height = 'auto';
+    if (el.scrollHeight) el.style.height = (el.scrollHeight + 2) + 'px';
+  }
+
   // The line under My description starts as Claude's plain-words line. Only send it as "mine" if Jeff changed it.
   function aboutToSend(b) {
     var v = $('myAbout').value.replace(/\s+/g, ' ').trim();
@@ -1162,7 +1171,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   $('notes').addEventListener('input', scheduleSave);
   $('notes').addEventListener('blur', flush);
   $('myDesc').addEventListener('input', scheduleSave);
-  $('myAbout').addEventListener('input', scheduleSave);
+  $('myAbout').addEventListener('input', function () { sizeAbout(); scheduleSave(); });
   $('myAbout').addEventListener('blur', flush);
   $('myDesc').addEventListener('blur', flush);
   $('chkMine').addEventListener('change', function () { renderStage(); markDirty(); flush(); });
