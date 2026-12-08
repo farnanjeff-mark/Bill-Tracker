@@ -189,6 +189,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 #amendNum { flex: 1 1 120px; min-width: 0; height: 46px; padding: 0 12px; font-size: 18px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
 /* Delete */
 #myDesc { width: 100%; height: 44px; padding: 0 12px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
+#myAbout { margin-top: 8px; min-height: 64px; font-size: 16px; line-height: 1.4; resize: vertical; }
 .rline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .rmine { flex: 1 1 140px; min-width: 0; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
 #delCard { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; margin-top: 24px; }
@@ -295,6 +296,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     <section class="card" id="detail" hidden>
       <h2 id="dTitle"></h2>
       <input type="text" id="myDesc" maxlength="80" autocomplete="off" aria-label="My description" placeholder="My description (for my reference)">
+      <textarea id="myAbout" rows="2" maxlength="400" aria-label="What this bill is about, in plain words" placeholder="What this bill is about, in plain words"></textarea>
       <div class="carrier-note" id="carrierNote" hidden></div>
       <p class="status" id="dStatus" hidden></p>
       <div class="facts" id="dFacts" hidden>
@@ -421,7 +423,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     var com = b.committee === true || String(b.committee).toUpperCase() === 'TRUE';
     return {
       number: s(b.number), title: s(b.title), status: s(b.status), summary: s(b.summary),
-      sponsor: s(b.sponsor), where: s(b.where), mydesc: s(b.mydesc),
+      sponsor: s(b.sponsor), where: s(b.where), mydesc: s(b.mydesc), about: s(b.about), myabout: s(b.myabout),
       proscons: s(b.proscons), questions: s(b.questions), process: s(b.process), amend: s(b.amend),
       vote: s(b.vote) || 'Undecided', stage: s(b.stage), mystage: s(b.mystage),
       dates: (b.dates && typeof b.dates === 'object') ? b.dates : {},
@@ -583,6 +585,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     state.vote = b.vote || 'Undecided';
     $('notes').value = b.notes || '';
     $('myDesc').value = b.mydesc || '';
+    $('myAbout').value = b.myabout || b.about || '';
     $('chkMine').checked = !!b.mine;
     $('chkCom').checked = !!b.committee;
     $('chkWatch').checked = isWatch(b);
@@ -910,19 +913,22 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     fillInfo(id);
   }
 
-  // An older saved bill has no sponsor yet: ask the back room once (LegiScan only, no Claude).
+  // An older saved bill has no sponsor or plain-words line yet: ask the back room once.
   var infoTried = {};
   function fillInfo(id) {
     var b = state.bills.get(id);
-    if (!b || b.sponsor || infoTried[id]) return;
+    if (!b || infoTried[id]) return;
+    if (b.sponsor && (b.about || !b.summary)) return;
     infoTried[id] = true;
     api({ action: 'lookup', number: b.number, refresh: false }).then(function (j) {
       var nb = clean(j.bill);
       var cur = state.bills.get(id);
       if (!cur) return;
-      cur.sponsor = nb.sponsor;
-      cur.where = nb.where;
+      cur.sponsor = nb.sponsor || cur.sponsor;
+      cur.where = nb.where || cur.where;
       cur.status = nb.status || cur.status;
+      cur.about = nb.about || cur.about;
+      if (state.selected === id && !cur.myabout && !$('myAbout').value) $('myAbout').value = cur.about;
       if (state.selected === id) renderDetail(false);
     }).catch(function () {
       var cur = state.bills.get(id);
@@ -1075,10 +1081,17 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('foot').hidden = !t || state.view !== 'bill';
   }
 
+  // The line under My description starts as Claude's plain-words line. Only send it as "mine" if Jeff changed it.
+  function aboutToSend(b) {
+    var v = $('myAbout').value.replace(/\s+/g, ' ').trim();
+    var base = String(b.about || '').replace(/\s+/g, ' ').trim();
+    return v === base ? '' : v;
+  }
+
   function buildPayload() {
     var b = state.bills.get(state.selected);
     return {
-      action: 'save', number: b.number, vote: state.vote, notes: $('notes').value, mydesc: $('myDesc').value,
+      action: 'save', number: b.number, vote: state.vote, notes: $('notes').value, mydesc: $('myDesc').value, myabout: aboutToSend(b),
       mine: $('chkMine').checked, committee: $('chkCom').checked, watch: $('chkWatch').checked, stage: state.stage,
       mystage: state.mystage, dates: JSON.parse(JSON.stringify(state.dates)),
       amendedto: state.amendedto.slice()
@@ -1149,6 +1162,8 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   $('notes').addEventListener('input', scheduleSave);
   $('notes').addEventListener('blur', flush);
   $('myDesc').addEventListener('input', scheduleSave);
+  $('myAbout').addEventListener('input', scheduleSave);
+  $('myAbout').addEventListener('blur', flush);
   $('myDesc').addEventListener('blur', flush);
   $('chkMine').addEventListener('change', function () { renderStage(); markDirty(); flush(); });
   $('chkCom').addEventListener('change', function () { renderStage(); markDirty(); flush(); });
