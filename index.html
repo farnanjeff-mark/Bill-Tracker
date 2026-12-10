@@ -237,7 +237,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       <input id="liPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" aria-label="PIN">
       <button class="btn" id="liGo" type="button">Sign in</button>
       <p class="hint" id="liMsg" role="status"></p>
-      <p class="hint">Your votes and notes show only to you in this app. They are stored in a Google Sheet that Jeff Farnan owns, so he can technically read them.</p>
+      <p class="hint">Your votes and notes show only to you in this app. They are stored in a private database that Jeff Farnan runs, so he can technically read them.</p>
     </section>
 
     <section class="card" id="padCard" hidden>
@@ -387,7 +387,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 
 <script>
 (function () {
-  // The Google Apps Script web app that looks bills up and stores your votes and notes.
+  // The back room (a Supabase function) that looks bills up and stores your votes and notes.
   // Back room now runs on Supabase (CHAmp project, billtracker function). The old Google address is kept below to switch back.
   // var BACKROOM_URL = 'https://script.google.com/macros/s/AKfycbyIMBY93FdjYNtCes8facCtwMdnUBWX8JeGaQsA6_PHbJcuZlIkdeV7fTaDaNZOG1yz/exec';
   var BACKROOM_URL = 'https://nuutfigyhjyqhtxotuln.supabase.co/functions/v1/billtracker';
