@@ -388,7 +388,9 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 <script>
 (function () {
   // The Google Apps Script web app that looks bills up and stores your votes and notes.
-  var BACKROOM_URL = 'https://script.google.com/macros/s/AKfycbyIMBY93FdjYNtCes8facCtwMdnUBWX8JeGaQsA6_PHbJcuZlIkdeV7fTaDaNZOG1yz/exec';
+  // Back room now runs on Supabase (CHAmp project, billtracker function). The old Google address is kept below to switch back.
+  // var BACKROOM_URL = 'https://script.google.com/macros/s/AKfycbyIMBY93FdjYNtCes8facCtwMdnUBWX8JeGaQsA6_PHbJcuZlIkdeV7fTaDaNZOG1yz/exec';
+  var BACKROOM_URL = 'https://nuutfigyhjyqhtxotuln.supabase.co/functions/v1/billtracker';
 
   var STAGES = ['Hearing Scheduled', 'Bills Up for Vote', 'Pass/Fail'];
   var MY_STAGES = ['Hearing Scheduled', 'Hearing Held', 'Executive Session', 'In Rules', 'Ready for Floor', 'In the Senate'];
