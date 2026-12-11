@@ -223,7 +223,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
         <button type="button" data-chamber="HB" aria-pressed="true">House</button>
         <button type="button" data-chamber="SB" aria-pressed="false">Senate</button>
       </div>
-      <input id="billnum" type="text" inputmode="numeric" pattern="[0-9]*" aria-label="Bill number" placeholder="Bill number" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <input id="billnum" type="text" inputmode="numeric" aria-label="Bill number" placeholder="Bill number" autocorrect="off" spellcheck="false" enterkeyhint="search">
       <button class="btn" id="go" type="submit">Look up</button>
     </form>
     <p id="msg" role="status" hidden></p>
@@ -1071,7 +1071,13 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       showMsg('Type the bill number, like 2600. Tap House or Senate first.', null, null, true);
       return;
     }
-    $('billnum').value = disp(id);
+    // A good entry empties the box so it is ready for the next bill. A typed HB or SB also flips the House/Senate switch.
+    $('billnum').value = '';
+    var pre = id.slice(0, 2);
+    if ((pre === 'HB' || pre === 'SB') && pre !== state.chamber) {
+      var cb = document.querySelector('[data-chamber="' + pre + '"]');
+      if (cb) cb.click();
+    }
     if (state.bills.has(id)) { showMsg(''); select(id); return; }
     runLookup(id, false);
   }
