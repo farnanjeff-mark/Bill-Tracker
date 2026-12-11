@@ -212,6 +212,17 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 /* Square look: sharp corners everywhere, and a blue bar along the top edge of every box. */
 *, *::before, *::after { border-radius: 0 !important; }
 #lookup, .card, .row, .menu-btn { border-top: 5px solid var(--btn-blue); }
+/* On a bill, the top bar shows how you are voting: green Yes, red No, blue Undecided, grey Abstain. */
+.row { border-left: 1px solid var(--line); border-top-color: var(--bar-und); }
+.row.v-yes, .row.v-no, .row.v-und, .row.v-abs { border-left-color: var(--line); }
+.row.v-yes { border-top-color: var(--bar-yes); }
+.row.v-no { border-top-color: var(--bar-no); }
+.row.v-und { border-top-color: var(--bar-und); }
+.row.v-abs { border-top-color: var(--bar-abs); }
+:root:has(.votes [data-vote="Yes"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="Yes"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-yes); }
+:root:has(.votes [data-vote="No"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="No"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-no); }
+:root:has(.votes [data-vote="Undecided"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="Undecided"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-und); }
+:root:has(.votes [data-vote="Abstain"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="Abstain"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-abs); }
 </style>
 </head>
 <body>
