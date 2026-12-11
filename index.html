@@ -208,6 +208,10 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 .facts p { margin: 0; display: flex; flex-direction: column; }
 .facts .fl { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .logo { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+/* Square look: sharp corners everywhere, and a blue bar along the top edge of every box. */
+*, *::before, *::after { border-radius: 0 !important; }
+#lookup, .card, .row, .menu-btn { border-top: 5px solid var(--btn-blue); }
 </style>
 </head>
 <body>
