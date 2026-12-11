@@ -196,6 +196,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 #myAbout { margin-top: 8px; min-height: 64px; font-size: 16px; line-height: 1.4; resize: none; overflow: hidden; }
 .rline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .rmine { flex: 1 1 140px; min-width: 0; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.rwith { flex: 0 0 auto; margin-top: 4px; }
 #delCard { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; margin-top: 24px; }
 #delBtn { width: 40px; height: 40px; padding: 0; font-size: 22px; line-height: 1; background: transparent; border: 1px solid var(--field); border-radius: 8px; color: var(--muted); }
 #delConfirm { align-self: stretch; padding: 12px; border-radius: 8px; background: var(--err-bg); color: var(--err-fg); display: flex; flex-direction: column; gap: 10px; }
@@ -569,6 +570,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
         var mo = mineOn(id);
         btn.appendChild(h('span', 'rd', 'Carries my ' + mo.join(', ')));
       }
+      if (state.tab === 'my' && b.workingwith) btn.appendChild(h('span', 'rmine rwith', 'Working with: ' + b.workingwith));
       btn.addEventListener('click', function () { select(id); });
       return btn;
     }
