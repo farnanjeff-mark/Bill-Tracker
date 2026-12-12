@@ -225,6 +225,12 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 :root:has(.votes [data-vote="No"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="No"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-no); }
 :root:has(.votes [data-vote="Undecided"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="Undecided"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-und); }
 :root:has(.votes [data-vote="Abstain"][aria-pressed="true"]) #detail, :root:has(.votes [data-vote="Abstain"][aria-pressed="true"]) #noteCard { border-top-color: var(--bar-abs); }
+.linkbtn{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;text-decoration:none;color:#fff}
+.sres{display:block;width:100%;text-align:left;margin-top:8px;cursor:pointer}
+.sres span{display:block}
+.sres .rnum{font-weight:700}
+.sres .rsub{font-size:.85em;color:var(--muted,#555)}
+#searchForm{display:flex;gap:8px}#searchForm input{flex:1}
 </style>
 </head>
 <body>
@@ -280,6 +286,16 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       <button class="btn small ghost" id="signOut" type="button">Sign out</button>
     </section>
 
+    <section class="card" id="searchCard" hidden>
+      <h3>Search all Missouri bills</h3>
+      <form id="searchForm" autocomplete="off">
+        <input id="searchQ" type="text" maxlength="100" aria-label="Search all Missouri bills by topic" placeholder="Topic, like virtual fence" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <button class="btn" id="searchGo" type="submit">Search</button>
+      </form>
+      <p class="hint" id="searchMsg" role="status" hidden></p>
+      <div id="searchList"></div>
+    </section>
+
     <section class="card" id="menu">
       <div class="menu">
         <button type="button" class="menu-btn" data-go="all">
@@ -323,6 +339,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       <div class="facts" id="dFacts" hidden>
         <p><span class="fl">Sponsor</span><span id="dSponsor"></span></p>
         <p><span class="fl">Where it is</span><span id="dWhere"></span></p>
+        <a class="btn small linkbtn" id="dLink" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
       </div>
       <div class="sections">
         <details><summary>Pros and cons</summary><p id="sPros"></p></details>
@@ -451,7 +468,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       amendedto: Array.isArray(b.amendedto) ? b.amendedto.map(String) : [], notes: s(b.notes), mine: mine, committee: com,
       watch: b.watch === true || String(b.watch).toUpperCase() === 'TRUE',
       vehicles: Array.isArray(b.vehicles) ? b.vehicles.map(function (v) { return { number: s(v.number), title: s(v.title), reason: s(v.reason), stage: s(v.stage) }; }) : [],
-      vehiclesat: s(b.vehiclesat)
+      vehiclesat: s(b.vehiclesat), link: s(b.link)
     };
   }
 
@@ -882,6 +899,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('backBtn').textContent = 'Back to ' + names[state.tab];
     $('foot').hidden = v !== 'bill' || !$('savestat').textContent;
     $('menu').hidden = v !== 'home';
+    $('searchCard').hidden = v !== 'home' || !(state.profile && state.profile.admin);
     $('listWrap').hidden = v !== 'list';
     $('detail').hidden = !b || v !== 'bill';
     if (b && v === 'bill') sizeAbout();
@@ -909,6 +927,13 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     fx.hidden = false;
     $('dSponsor').textContent = b.sponsor || (infoTried[state.selected] ? 'Not available.' : 'Loading...');
     $('dWhere').textContent = b.where || b.status || 'Loading...';
+    var lk = $('dLink'), host = '';
+    try { var u = new URL(b.link); if (u.protocol === 'https:' && /(^|\.)mo\.gov$/i.test(u.hostname)) host = u.hostname.toLowerCase(); } catch (e) {}
+    lk.hidden = !host;
+    if (host) {
+      lk.href = b.link;
+      lk.textContent = 'Open on ' + (/^(www\.)?(house|senate)\.mo\.gov$/.test(host) ? host.replace(/^www\./, '') : 'the official site');
+    }
     var none = 'Not available.';
     $('sPros').textContent = b.proscons || none;
     $('sQuestions').textContent = b.questions || none;
@@ -941,7 +966,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   function fillInfo(id) {
     var b = state.bills.get(id);
     if (!b || infoTried[id]) return;
-    if (b.sponsor && (b.about || !b.summary)) return;
+    if (b.sponsor && b.link && (b.about || !b.summary)) return;
     infoTried[id] = true;
     api({ action: 'lookup', number: b.number, refresh: false }).then(function (j) {
       var nb = clean(j.bill);
@@ -951,6 +976,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       cur.where = nb.where || cur.where;
       cur.status = nb.status || cur.status;
       cur.about = nb.about || cur.about;
+      cur.link = nb.link || cur.link;
       if (state.selected === id && !cur.myabout && !$('myAbout').value) { $('myAbout').value = cur.about; sizeAbout(); }
       if (state.selected === id) renderDetail(false);
     }).catch(function () {
@@ -1008,6 +1034,28 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       renderAll(false);
     });
   }
+
+  // Administrator only: search every Missouri bill by topic. Tapping a result looks it up and saves it.
+  function runSearch() {
+    var q = $('searchQ').value.trim(), msg = $('searchMsg'), list = $('searchList');
+    if (q.length < 3 || state.busy) { msg.hidden = false; msg.textContent = q.length < 3 ? 'Type at least 3 letters.' : 'Please wait.'; return; }
+    msg.hidden = false; msg.textContent = 'Searching...'; list.textContent = '';
+    $('searchGo').disabled = true;
+    api({ action: 'search', query: q }).then(function (j) {
+      var r = j.results || [];
+      msg.textContent = r.length ? 'Showing ' + r.length + (j.total > r.length ? ' of ' + j.total : '') + ' bills. Tap one to open it.' : 'No bills found.';
+      r.forEach(function (x) {
+        var row = h('button', 'row sres');
+        row.type = 'button';
+        row.appendChild(h('span', 'rnum', x.number + (x.saved ? '  (saved)' : '')));
+        row.appendChild(h('span', 'rtitle', x.title));
+        row.appendChild(h('span', 'rsub', (x.date ? x.date + ': ' : '') + x.action));
+        row.addEventListener('click', function () { runLookup(norm(x.number)); });
+        list.appendChild(row);
+      });
+    }).catch(function (e) { msg.textContent = e.message; }).then(function () { $('searchGo').disabled = false; });
+  }
+  $('searchForm').addEventListener('submit', function (e) { e.preventDefault(); runSearch(); });
 
   function runLookup(id, refresh) {
     if (state.busy) return;
