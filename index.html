@@ -171,6 +171,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 /* Amended onto */
 .menu-btn .mi.i-amd { stroke: #6B3FA0; }
 .menu-btn .mi.i-watch { stroke: #B3541E; }
+.menu-btn .mi.i-srch { stroke: #1F5C45; }
 .menu-btn .mi.i-pad { stroke: #2F6F8F; }
 #padText { min-height: 55vh; font-size: 17px; line-height: 1.45; }
 #loginCard input[type="text"], #loginCard input[type="password"], #settingsCard input[type="text"] { width: 100%; height: 46px; padding: 0 12px; font-size: 18px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
@@ -317,6 +318,10 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
         <button type="button" class="menu-btn" data-go="watch">
           <svg class="mi i-watch" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
           <span class="mt"><span class="mtt">Bills to Watch</span><span class="mtd">Bills you are keeping an eye on</span></span><span class="mn" data-count="watch">0</span>
+        </button>
+        <button type="button" class="menu-btn" id="menuSearch" hidden>
+          <svg class="mi i-srch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+          <span class="mt"><span class="mtt">Search Missouri</span><span class="mtd">Find any bill by topic</span></span>
         </button>
         <button type="button" class="menu-btn" id="menuPad">
           <svg class="mi i-pad" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
@@ -899,7 +904,10 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('backBtn').textContent = 'Back to ' + names[state.tab];
     $('foot').hidden = v !== 'bill' || !$('savestat').textContent;
     $('menu').hidden = v !== 'home';
-    $('searchCard').hidden = v !== 'home' || !(state.profile && state.profile.admin);
+    var isAdm = !!(state.profile && state.profile.admin);
+    $('searchCard').hidden = v !== 'search' || !isAdm;
+    $('menuSearch').hidden = !isAdm;
+    $('homeBtn').hidden = v === 'home' || v === 'login';
     $('listWrap').hidden = v !== 'list';
     $('detail').hidden = !b || v !== 'bill';
     if (b && v === 'bill') sizeAbout();
@@ -1288,6 +1296,14 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
   window.addEventListener('pagehide', flush);
   $('homeBtn').addEventListener('click', goHome);
+  $('menuSearch').addEventListener('click', function () {
+    flush();
+    state.view = 'search';
+    state.dirty = false;
+    renderAll(false);
+    $('main').scrollTop = 0;
+    $('searchQ').focus();
+  });
   $('backBtn').addEventListener('click', function () { goList(); });
   document.querySelectorAll('[data-go]').forEach(function (btn) {
     btn.addEventListener('click', function () { goList(btn.getAttribute('data-go')); });
