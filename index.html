@@ -244,6 +244,9 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 .rbn { font-weight: 400; }
 .rbd { flex: 1 1 auto; min-width: 0; font-weight: 400; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 !important; }
 .row, .row.v-yes, .row.v-no, .row.v-und, .row.v-abs { border-top: 1px solid var(--line); }
+#asBar{display:flex;align-items:center;gap:10px;background:#FFF3CD;color:#17231D;padding:8px 12px;margin:10px 0 0;border-left:6px solid #B3541E}
+#asBar label{font-size:14px;white-space:nowrap}
+#asBar select{flex:1;min-width:0;height:40px;font-size:18px;font-weight:700;background:#fff;color:#17231D;border:1px solid #A8B4AC;padding:0 8px}
 </style>
 </head>
 <body>
@@ -252,6 +255,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   <div class="in">
     <p class="eyebrow">Missouri General Assembly</p>
     <div class="brand"><div class="logo"><h1>Bill Tracker</h1></div><div class="topbtns"><button class="btn small" id="padBtn" type="button" hidden>Notepad</button><button class="btn small" id="setBtn" type="button" hidden>Settings</button><button class="btn small" id="homeBtn" type="button" hidden>Home</button></div></div>
+    <div id="asBar" hidden><label for="asSel">Working for</label><select id="asSel" aria-label="Who you are working for"></select></div>
     <button class="btn small ghost" id="backBtn" type="button" hidden>Back to list</button>
     <form id="lookup" autocomplete="off">
       <div class="lk">Look up a bill</div>
@@ -457,7 +461,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 
   var state = {
     bills: new Map(), order: [], selected: null, tab: 'all', view: 'login', vote: 'Undecided', stage: '', mystage: '', dates: {}, amendedto: [],
-    chamber: 'HB', vscope: 'both', creds: null, profile: null, signedIn: false, dirty: false, loaded: false, loadError: false, busy: false, saving: false,
+    chamber: 'HB', vscope: 'both', actingAs: '', creds: null, profile: null, signedIn: false, dirty: false, loaded: false, loadError: false, busy: false, saving: false,
     queue: [], timer: null, saveErr: false
   };
 
@@ -492,7 +496,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   // ---------- talking to the back room ----------
 
   function api(payload) {
-    var body = Object.assign({ user: state.creds ? state.creds.name : '', pin: state.creds ? state.creds.pin : '' }, payload);
+    var body = Object.assign({ user: state.creds ? state.creds.name : '', pin: state.creds ? state.creds.pin : '', as: state.actingAs || '' }, payload);
     return fetch(BACKROOM_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -916,6 +920,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('backBtn').textContent = 'Back to ' + names[state.tab];
     $('foot').hidden = v !== 'bill' || !$('savestat').textContent;
     $('menu').hidden = v !== 'home';
+    $('asBar').hidden = v === 'login' || !(state.profile && state.profile.manages && state.profile.manages.length);
     var isAdm = !!(state.profile && state.profile.admin);
     $('searchCard').hidden = v !== 'search' || !isAdm;
     $('menuSearch').hidden = !isAdm;
@@ -1330,7 +1335,13 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('comTitle').textContent = comName();
     $('comLabelText').textContent = comName();
     $('comStageTitle').textContent = comName() + ' stage';
-    $('stName').textContent = p.name || '';
+    $('stName').textContent = (p.name || '') + (p.signedInAs && p.signedInAs !== p.name ? ' (signed in as ' + p.signedInAs + ')' : '');
+    var sel = $('asSel'), list = p.manages || [];
+    sel.textContent = '';
+    list.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    if (list.length && list.indexOf(state.actingAs) < 0) state.actingAs = list[0];
+    if (!list.length) state.actingAs = '';
+    sel.value = state.actingAs;
     $('stChair').checked = !!p.chair;
     $('stCom').value = p.committee || '';
     $('stComBox').hidden = !p.chair;
@@ -1348,6 +1359,9 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     api({ action: 'login' }).then(function (j) {
       state.profile = j.user;
       state.signedIn = true;
+      var mg = (j.user && j.user.manages) || [], savedAs = '';
+      try { savedAs = localStorage.getItem('bt_as_' + norm(name)) || ''; } catch (e) { /* ignore */ }
+      state.actingAs = mg.indexOf(savedAs) >= 0 ? savedAs : (mg[0] || '');
       remember(state.creds);
       $('liPin').value = '';
       $('liMsg').textContent = '';
@@ -1370,6 +1384,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     clearTimeout(state.timer);
     state.signedIn = false;
     state.creds = null;
+    state.actingAs = '';
     state.profile = null;
     state.bills = new Map();
     state.order = [];
@@ -1396,6 +1411,30 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   $('liPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('liGo').click(); });
   $('liName').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('liPin').focus(); });
   $('signOut').addEventListener('click', function () { signOut(''); });
+  // Switching who she is working for: save what is open first, then start over with that person's bills.
+  $('asSel').addEventListener('change', function () {
+    var want = $('asSel').value;
+    flush();
+    if (state.saving || state.queue.length) {
+      $('asSel').value = state.actingAs;
+      showMsg('Saving your changes first. Try again in a moment.');
+      return;
+    }
+    padSave();
+    state.actingAs = want;
+    try { localStorage.setItem('bt_as_' + norm(state.creds.name), want); } catch (e) { /* ignore */ }
+    state.bills = new Map();
+    state.order = [];
+    state.selected = null;
+    state.dirty = false;
+    state.loaded = false;
+    state.tab = 'all';
+    pad.loaded = false; pad.dirty = false; $('padText').value = '';
+    state.view = 'home';
+    showMsg('');
+    renderAll(false);
+    loadList();
+  });
   $('setBtn').addEventListener('click', function () {
     applyProfile();
     $('stMsg').textContent = '';
