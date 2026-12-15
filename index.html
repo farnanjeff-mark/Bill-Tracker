@@ -240,6 +240,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 .row.v-und > .rbar { background: var(--bar-und); }
 .row.v-abs > .rbar { background: var(--bar-abs); }
 .row > .rbar { gap: 10px; overflow: hidden; }
+.rnew { flex: 0 0 auto; margin-left: auto; font-size: 13px; background: #f5c542; color: #222; padding: 2px 8px; }
 .rbn { flex: 0 0 auto; }
 .rbn { font-weight: 400; }
 .rbd { flex: 1 1 auto; min-width: 0; font-weight: 400; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 !important; }
@@ -489,7 +490,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       amendedto: Array.isArray(b.amendedto) ? b.amendedto.map(String) : [], notes: s(b.notes), mine: mine, committee: com,
       watch: b.watch === true || String(b.watch).toUpperCase() === 'TRUE',
       vehicles: Array.isArray(b.vehicles) ? b.vehicles.map(function (v) { return { number: s(v.number), title: s(v.title), reason: s(v.reason), stage: s(v.stage) }; }) : [],
-      vehiclesat: s(b.vehiclesat), link: s(b.link)
+      vehiclesat: s(b.vehiclesat), link: s(b.link), changed: b.changed === true
     };
   }
 
@@ -599,6 +600,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       var bar = h('span', 'rbar');
       bar.appendChild(h('span', 'rbn', b.number));
       if (b.mydesc) bar.appendChild(h('span', 'rbd', b.mydesc));
+      if (b.changed) bar.appendChild(h('span', 'rnew', 'Updated'));
       btn.appendChild(bar);
       if (b.title) btn.appendChild(h('span', 'rs', b.title));
       if (state.tab === 'watch' && b.notes) btn.appendChild(h('span', 'rs', b.notes.split('\n')[0].slice(0, 100)));
@@ -981,6 +983,11 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     $('vehMsg').removeAttribute('data-keep');
     $('vehMsg').textContent = '';
     state.dirty = false;
+    var opened = state.bills.get(id);
+    if (opened && opened.changed) {
+      opened.changed = false;
+      api({ action: 'seen', number: opened.number }).catch(function () {});
+    }
     renderAll(true);
     $('main').scrollTop = 0;
     fillInfo(id);
