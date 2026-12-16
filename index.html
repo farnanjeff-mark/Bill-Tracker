@@ -654,7 +654,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       });
       return;
     }
-    if (state.tab === 'amended' || state.tab === 'watch') ids.sort(byNumber);
+    if (state.tab === 'all' || state.tab === 'amended' || state.tab === 'watch') ids.sort(byNumber);
     ids.forEach(function (id) { box.appendChild(rowFor(id)); });
   }
 
