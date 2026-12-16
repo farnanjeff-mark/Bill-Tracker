@@ -260,6 +260,8 @@ body.split > footer { grid-column: 2; grid-row: 3; }
 body.split main .in { max-width: 760px; }
 body.split main #backBtn { align-self: flex-start; background: var(--surface); color: var(--blue-fg); border: 1px solid var(--field); }
 #pickHint { text-align: center; }
+#usersCard input { width: 100%; height: 46px; margin-bottom: 8px; padding: 0 12px; font-size: 18px; background: var(--surface); border: 1px solid var(--field); border-radius: 8px; }
+#usersCard .btn { width: 100%; }
 </style>
 </head>
 <body>
@@ -352,15 +354,43 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
           <svg class="mi i-watch" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
           <span class="mt"><span class="mtt">Bills to Watch</span><span class="mtd">Bills you are keeping an eye on</span></span><span class="mn" data-count="watch">0</span>
         </button>
-        <button type="button" class="menu-btn" id="menuSearch" hidden>
-          <svg class="mi i-srch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
-          <span class="mt"><span class="mtt">Search Missouri</span><span class="mtd">Find any bill by topic</span></span>
+        <button type="button" class="menu-btn" id="menuAdmin" hidden>
+          <svg class="mi i-srch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 7.6-8 9-4.6-1.4-8-4.5-8-9V6z"/></svg>
+          <span class="mt"><span class="mtt">Admin</span><span class="mtd">Only you see this</span></span>
         </button>
         <button type="button" class="menu-btn" id="menuPad">
           <svg class="mi i-pad" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
           <span class="mt"><span class="mtt">Notepad</span><span class="mtd">Quick notes, just for you</span></span>
         </button>
       </div>
+    </section>
+
+    <section class="card" id="adminCard" hidden>
+      <h3>Admin</h3>
+      <div class="menu">
+        <button type="button" class="menu-btn" id="menuSearch" hidden>
+          <svg class="mi i-srch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+          <span class="mt"><span class="mtt">Search Missouri</span><span class="mtd">Find any bill by topic</span></span>
+        </button>
+        <button type="button" class="menu-btn" id="menuUsers">
+          <svg class="mi i-pad" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+          <span class="mt"><span class="mtt">Users</span><span class="mtd">Who can sign in, and add someone</span></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card" id="usersCard" hidden>
+      <h3>Users</h3>
+      <div id="userList"></div>
+      <p class="hint" id="userMsg" role="status"></p>
+      <div class="lbl">Add user</div>
+      <input type="text" id="newName" maxlength="60" autocomplete="off" autocapitalize="words" aria-label="New user's name" placeholder="Name">
+      <input type="text" id="newPin" maxlength="4" inputmode="numeric" autocomplete="off" aria-label="New user's 4-digit PIN" placeholder="4-digit PIN">
+      <button class="btn" id="addUser" type="button">Save new user</button>
+      <div class="lbl">Web address to text them</div>
+      <input type="text" id="siteUrl" readonly aria-label="Web address" value="https://farnanjeff-mark.github.io/Bill-Tracker/">
+      <button class="btn" id="copyUrl" type="button">Copy address</button>
+      <p class="hint" id="copyMsg" role="status"></p>
     </section>
 
     <section class="card" id="empty" hidden>
@@ -948,6 +978,9 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     var isAdm = !!(state.profile && state.profile.admin);
     $('searchCard').hidden = v !== 'search' || !isAdm;
     $('menuSearch').hidden = !isAdm;
+    $('menuAdmin').hidden = !isAdm;
+    $('adminCard').hidden = v !== 'admin' || !isAdm;
+    $('usersCard').hidden = v !== 'users' || !isAdm;
     $('homeBtn').hidden = v === 'home' || v === 'login';
     $('listWrap').hidden = v !== 'list';
     $('detail').hidden = !b || v !== 'bill';
@@ -1432,6 +1465,65 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     btn.addEventListener('click', function () { goList(btn.getAttribute('data-go')); });
   });
 
+  // ---------- admin: users ----------
+
+  var ADMIN_URL = 'https://nuutfigyhjyqhtxotuln.supabase.co/functions/v1/billtracker-admin';
+
+  function adminCall(payload) {
+    var body = Object.assign({ user: state.creds ? state.creds.name : '', pin: state.creds ? state.creds.pin : '' }, payload);
+    return fetch(ADMIN_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('Check your connection and try again.'); })
+      .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'Something went wrong.'); return j; });
+  }
+
+  function showUsers(users) {
+    var box = $('userList');
+    box.textContent = '';
+    users.forEach(function (u) {
+      var row = h('div', 'arow');
+      row.appendChild(h('span', '', u.name + (u.admin ? ' (you)' : '')));
+      box.appendChild(row);
+    });
+  }
+
+  function openView(view) {
+    flush();
+    padSave();
+    $('delConfirm').hidden = true;
+    state.view = view;
+    state.dirty = false;
+    renderAll(false);
+    $('main').scrollTop = 0;
+  }
+
+  $('menuAdmin').addEventListener('click', function () { openView('admin'); });
+  $('menuUsers').addEventListener('click', function () {
+    openView('users');
+    $('copyMsg').textContent = '';
+    $('userMsg').textContent = 'Loading...';
+    adminCall({ action: 'users' }).then(function (j) { showUsers(j.users); $('userMsg').textContent = ''; })
+      .catch(function (err) { $('userMsg').textContent = err.message; });
+  });
+  $('addUser').addEventListener('click', function () {
+    var name = $('newName').value.replace(/\s+/g, ' ').trim(), pin = $('newPin').value.trim();
+    if (name.length < 2 || !/^\d{4}$/.test(pin)) { $('userMsg').textContent = 'Type a name and a 4-digit PIN.'; return; }
+    $('addUser').disabled = true;
+    $('userMsg').textContent = 'Saving...';
+    adminCall({ action: 'add', name: name, newpin: pin }).then(function (j) {
+      showUsers(j.users);
+      $('newName').value = '';
+      $('newPin').value = '';
+      $('userMsg').textContent = name + ' was added.';
+    }).catch(function (err) { $('userMsg').textContent = err.message; })
+      .then(function () { $('addUser').disabled = false; });
+  });
+  $('copyUrl').addEventListener('click', function () {
+    var box = $('siteUrl');
+    function byHand() { box.focus(); box.select(); $('copyMsg').textContent = 'Press and hold the address, or press Ctrl+C, to copy.'; }
+    if (!navigator.clipboard) { byHand(); return; }
+    navigator.clipboard.writeText(box.value).then(function () { $('copyMsg').textContent = 'Copied. Paste it into a text.'; }, byHand);
+  });
+
   // ---------- sign-in and settings ----------
 
   function applyProfile() {
@@ -1496,6 +1588,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     state.order = [];
     state.selected = null;
     state.queue = [];
+    $('userList').textContent = ''; $('newName').value = ''; $('newPin').value = '';
     res.key = ''; res.unsent = {}; $('research').value = ''; $('resBox').hidden = true;
     state.dirty = false;
     state.loaded = false;
