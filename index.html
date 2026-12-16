@@ -381,6 +381,11 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
       </div>
       <div class="lbl">Notes</div>
       <textarea id="notes" rows="5" aria-label="Notes" placeholder="Why you lean this way, who you talked to, constituent input"></textarea>
+      <div id="resBox" hidden>
+        <div class="lbl">Research</div>
+        <textarea id="research" rows="8" maxlength="20000" aria-label="Research" placeholder="Type or paste your research. It saves by itself."></textarea>
+        <p class="hint" id="resStat" role="status"></p>
+      </div>
       <div class="lbl">Save to</div>
       <div class="checks">
         <label><input type="checkbox" id="chkMine"> My bills</label>
@@ -661,6 +666,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     renderVotes();
     renderStage();
     renderAmend();
+    renderResearch();
   }
 
   // Build the stage rows (a checkbox plus a date and a time box) once, when the page opens.
@@ -1182,6 +1188,73 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     runLookup(id, false);
   }
 
+  // ---------- research (My bills only; saved by its own small back room) ----------
+
+  var RESEARCH_URL = 'https://nuutfigyhjyqhtxotuln.supabase.co/functions/v1/billtracker-research';
+  // unsent holds typing not yet saved, one entry for each person and bill, so switching bills loses nothing.
+  var res = { key: '', timer: null, unsent: {}, sending: {} };
+
+  function resCall(entry, text) {
+    var body = { user: entry.user, pin: entry.pin, as: entry.as, number: entry.number };
+    if (text !== undefined) body.text = text;
+    return fetch(RESEARCH_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'Something went wrong.'); return j; });
+  }
+
+  function resSend() {
+    clearTimeout(res.timer);
+    Object.keys(res.unsent).forEach(function (key) {
+      if (res.sending[key]) return;
+      var entry = res.unsent[key], text = entry.text;
+      res.sending[key] = true;
+      resCall(entry, text).then(function () {
+        res.sending[key] = false;
+        if (entry.text !== text) { resSend(); return; }
+        delete res.unsent[key];
+        if (res.key === key) $('resStat').textContent = 'Research saved.';
+      }).catch(function (err) {
+        res.sending[key] = false;
+        if (res.key === key) $('resStat').textContent = 'Research not saved yet. ' + err.message;
+      });
+    });
+  }
+
+  function renderResearch() {
+    var b = state.selected ? state.bills.get(state.selected) : null;
+    var show = !!(b && state.creds && $('chkMine').checked);
+    $('resBox').hidden = !show;
+    if (!show) { res.key = ''; return; }
+    var key = norm(state.creds.name) + '|' + norm(state.actingAs) + '|' + state.selected;
+    if (key === res.key) return;
+    res.key = key;
+    var box = $('research');
+    $('resStat').textContent = '';
+    if (res.unsent[key]) { box.value = res.unsent[key].text; box.disabled = false; resSend(); return; }
+    box.value = '';
+    box.disabled = true;
+    $('resStat').textContent = 'Loading research.';
+    resCall({ user: state.creds.name, pin: state.creds.pin, as: state.actingAs || '', number: b.number }).then(function (j) {
+      if (res.key !== key) return;
+      box.value = j.text;
+      box.disabled = false;
+      $('resStat').textContent = '';
+    }).catch(function (err) {
+      if (res.key !== key) return;
+      res.key = '';
+      $('resStat').textContent = 'Could not load research. ' + err.message + ' Open the bill again.';
+    });
+  }
+
+  $('research').addEventListener('input', function () {
+    if (!res.key || !state.creds) return;
+    res.unsent[res.key] = { user: state.creds.name, pin: state.creds.pin, as: state.actingAs || '', number: state.bills.get(state.selected).number, text: $('research').value };
+    $('resStat').textContent = 'Saving...';
+    clearTimeout(res.timer);
+    res.timer = setTimeout(resSend, 1500);
+  });
+  $('research').addEventListener('blur', resSend);
+
   // ---------- autosave ----------
 
   function setStat(t) {
@@ -1216,6 +1289,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 
   // Move any unsaved change into the send queue, then start sending.
   function flush() {
+    resSend();
     clearTimeout(state.timer);
     state.timer = null;
     if (!state.dirty || !state.selected || !state.bills.get(state.selected)) return;
@@ -1283,7 +1357,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
   $('myDesc').addEventListener('blur', flush);
   $('workWith').addEventListener('input', scheduleSave);
   $('workWith').addEventListener('blur', flush);
-  $('chkMine').addEventListener('change', function () { renderStage(); markDirty(); flush(); });
+  $('chkMine').addEventListener('change', function () { renderStage(); markDirty(); flush(); renderResearch(); });
   $('chkCom').addEventListener('change', function () { renderStage(); markDirty(); flush(); });
   $('chkWatch').addEventListener('change', function () { markDirty(); flush(); });
   $('amendAdd').addEventListener('submit', addAmended);
@@ -1397,6 +1471,7 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
     state.order = [];
     state.selected = null;
     state.queue = [];
+    res.key = ''; res.unsent = {}; $('research').value = ''; $('resBox').hidden = true;
     state.dirty = false;
     state.loaded = false;
     state.tab = 'all';
