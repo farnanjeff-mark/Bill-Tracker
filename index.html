@@ -557,6 +557,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       throw new Error('Could not reach the back room. Check your connection and try again.');
     }).then(function (j) {
       if (!j || !j.ok) {
+        if (j && /Try again in \d{6,} minutes/.test(j.error || '')) j.error = 'Your access has been turned off. Contact Jeff.';
         if (j && j.auth && state.signedIn) signOut(j.error);
         throw new Error((j && j.error) || 'Something went wrong. Try again.');
       }
@@ -1481,7 +1482,23 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     box.textContent = '';
     users.forEach(function (u) {
       var row = h('div', 'arow');
-      row.appendChild(h('span', '', u.name + (u.admin ? ' (you)' : '')));
+      row.appendChild(h('span', '', u.name + (u.admin ? ' (you)' : '') + (u.stopped ? ' (stopped)' : '')));
+      if (!u.admin) {
+        var btn = h('button', 'rm', u.stopped ? 'Restore access' : 'Stop access');
+        btn.type = 'button';
+        var sure = false;
+        btn.addEventListener('click', function () {
+          // Stopping takes a second tap, so a slip does not lock someone out.
+          if (!u.stopped && !sure) { sure = true; btn.textContent = 'Tap again to stop'; setTimeout(function () { sure = false; btn.textContent = 'Stop access'; }, 4000); return; }
+          btn.disabled = true;
+          $('userMsg').textContent = 'Saving...';
+          adminCall({ action: u.stopped ? 'restore' : 'stop', name: u.name }).then(function (j) {
+            showUsers(j.users);
+            $('userMsg').textContent = u.name + (u.stopped ? ' can sign in again.' : ' no longer has access.');
+          }).catch(function (err) { btn.disabled = false; $('userMsg').textContent = err.message; });
+        });
+        row.appendChild(btn);
+      }
       box.appendChild(row);
     });
   }
