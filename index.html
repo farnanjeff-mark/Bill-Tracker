@@ -241,6 +241,14 @@ footer .in { padding-top: 10px; padding-bottom: 10px; display: flex; flex-direct
 .row.v-abs > .rbar { background: var(--bar-abs); }
 .row > .rbar { gap: 10px; overflow: hidden; }
 .rwhere { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
+.rchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.rchip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--chip, #eee); color: #444; }
+.rchip.rs1 { background: #dde8f7; color: #1d3f72; }
+.rrow { display: flex; gap: 8px; font-size: 13px; padding: 3px 0; border-top: 1px solid rgba(0,0,0,.08); text-align: left; }
+.rlab { flex: 0 0 82px; color: #666; }
+.rval { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rclamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rlink { color: #1d5fa8; text-decoration: underline; cursor: pointer; font-size: 13px; }
 .rnew { flex: 0 0 auto; margin-left: auto; font-size: 13px; background: #f5c542; color: #222; padding: 2px 8px; }
 .rbn { flex: 0 0 auto; }
 .rbn { font-weight: 400; }
@@ -543,7 +551,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       amendedto: Array.isArray(b.amendedto) ? b.amendedto.map(String) : [], notes: s(b.notes), mine: mine, committee: com,
       watch: b.watch === true || String(b.watch).toUpperCase() === 'TRUE',
       vehicles: Array.isArray(b.vehicles) ? b.vehicles.map(function (v) { return { number: s(v.number), title: s(v.title), reason: s(v.reason), stage: s(v.stage) }; }) : [],
-      vehiclesat: s(b.vehiclesat), link: s(b.link), changed: b.changed === true,
+      vehiclesat: s(b.vehiclesat), link: s(b.link), changed: b.changed === true, updated: s(b.updated),
       stageauto: b.stageauto === true, stageprev: s(b.stageprev), stagelock: b.stagelock === true
     };
   }
@@ -657,8 +665,8 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       if (b.mydesc) bar.appendChild(h('span', 'rbd', b.mydesc));
       if (b.changed) bar.appendChild(h('span', 'rnew', 'Updated'));
       btn.appendChild(bar);
-      if (b.title) btn.appendChild(h('span', 'rs', b.title));
-      if (state.tab === 'my' && b.where) btn.appendChild(h('span', 'rs rwhere', b.where));
+      if (state.tab === 'my') myCard(btn, b);
+      else if (b.title) btn.appendChild(h('span', 'rs', b.title));
       if (state.tab === 'watch' && b.notes) btn.appendChild(h('span', 'rs', b.notes.split('\n')[0].slice(0, 100)));
       var when = dateKey ? fmtDT(b.dates && b.dates[dateKey]) : '';
       if (when) btn.appendChild(h('span', 'rd', when));
@@ -666,7 +674,6 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
         var mo = mineOn(id);
         btn.appendChild(h('span', 'rd', 'Carries my ' + mo.join(', ')));
       }
-      if (state.tab === 'my' && b.workingwith) btn.appendChild(h('span', 'rmine rwith', 'Working with: ' + b.workingwith));
       btn.addEventListener('click', function () { select(id); });
       return btn;
     }
@@ -692,6 +699,45 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     }
     if (state.tab === 'all' || state.tab === 'amended' || state.tab === 'watch') ids.sort(byNumber);
     ids.forEach(function (id) { box.appendChild(rowFor(id)); });
+  }
+
+  // The fuller "My bills" card: every useful fact, with a row shown only when there is something to put in it.
+  function myCard(btn, b) {
+    function row(label, text) {
+      if (!text) return;
+      var r = h('span', 'rrow');
+      r.appendChild(h('span', 'rlab', label));
+      r.appendChild(h('span', 'rval', text));
+      btn.appendChild(r);
+    }
+    if (b.title) btn.appendChild(h('span', 'rs', b.title));
+    var chips = h('span', 'rchips');
+    if (b.mystage) chips.appendChild(h('span', 'rchip rs1', b.mystage));
+    var first = norm(b.number).charAt(0);
+    chips.appendChild(h('span', 'rchip', first === 'S' ? 'Senate' : 'House'));
+    if (b.watch) chips.appendChild(h('span', 'rchip', 'Watching'));
+    btn.appendChild(chips);
+    var where = b.where || '', committee = '', action = where;
+    var m = /^Committee: (.*?)\. (Last action .*)$/.exec(where);
+    if (m) { committee = m[1]; action = m[2]; }
+    action = action.replace(/^Last action /, '');
+    row('Last action', action);
+    row('Committee', committee);
+    row('Sponsor', b.sponsor);
+    row('Working with', b.workingwith);
+    row('My note', (b.notes || '').split('\n')[0].slice(0, 140));
+    var about = b.myabout || b.about;
+    if (about) { var ab = h('span', 'rrow'); ab.appendChild(h('span', 'rlab', 'About')); ab.appendChild(h('span', 'rval rclamp', about)); btn.appendChild(ab); }
+    var when = b.updated ? new Date(b.updated) : null;
+    if (when && !isNaN(when)) row('Updated', when.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    if (b.link) {
+      var lk = h('span', 'rrow');
+      var a = h('span', 'rlink', 'Open on house.mo.gov');
+      a.setAttribute('role', 'link');
+      a.addEventListener('click', function (ev) { ev.stopPropagation(); window.open(b.link, '_blank', 'noopener'); });
+      lk.appendChild(a);
+      btn.appendChild(lk);
+    }
   }
 
   function renderVotes() {
