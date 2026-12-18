@@ -439,9 +439,10 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
         <label><input type="checkbox" id="chkWatch"> Bills to Watch</label>
       </div>
       <div id="myStageBox" hidden>
-        <div class="lbl">My bill stage</div>
-        <div class="stagelist" id="myStageList"></div>
-        <p class="hint">Check one stage. With none checked, the bill stays under Bills. Add a date and a note for any stage.</p>
+        <div class="lbl">Stage</div>
+        <select id="myStageSel" aria-label="Stage"></select>
+        <p class="hint" id="myStageNote"></p>
+        <button type="button" id="myStageUndo" hidden>Undo</button>
       </div>
       <div id="stageBox" hidden>
         <div class="lbl" id="comStageTitle">Committee stage</div>
@@ -504,10 +505,10 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
   var BACKROOM_URL = 'https://nuutfigyhjyqhtxotuln.supabase.co/functions/v1/billtracker';
 
   var STAGES = ['Hearing Scheduled', 'Bills Up for Vote', 'Pass/Fail'];
-  var MY_STAGES = ['Hearing Scheduled', 'Hearing Held', 'Executive Session', 'In Rules', 'Ready for Floor', 'In the Senate'];
+  var MY_STAGES = ['Prefiled', 'Referred to committee', 'Hearing scheduled', 'Hearing held', 'Voted out of committee', 'In Rules or on the calendar', 'Perfected or third read', 'Passed this chamber', 'In the other chamber', 'Truly agreed or to the governor', 'Signed or vetoed'];
   // One set per group of bills: the field it saves to, its stages, and where it shows on the bill page.
   var STAGE_SETS = [
-    { prefix: 'm', field: 'mystage', stages: MY_STAGES, list: 'myStageList', box: 'myStageBox', flag: 'chkMine', tab: 'my' },
+    { prefix: 'm', field: 'mystage', stages: MY_STAGES, list: 'myStageList', box: 'myStageBox', flag: 'chkMine', tab: 'my', auto: true },
     { prefix: 'c', field: 'stage', stages: STAGES, list: 'comStageList', box: 'stageBox', flag: 'chkCom', tab: 'committee' }
   ];
 
@@ -541,7 +542,8 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       amendedto: Array.isArray(b.amendedto) ? b.amendedto.map(String) : [], notes: s(b.notes), mine: mine, committee: com,
       watch: b.watch === true || String(b.watch).toUpperCase() === 'TRUE',
       vehicles: Array.isArray(b.vehicles) ? b.vehicles.map(function (v) { return { number: s(v.number), title: s(v.title), reason: s(v.reason), stage: s(v.stage) }; }) : [],
-      vehiclesat: s(b.vehiclesat), link: s(b.link), changed: b.changed === true
+      vehiclesat: s(b.vehiclesat), link: s(b.link), changed: b.changed === true,
+      stageauto: b.stageauto === true, stageprev: s(b.stageprev), stagelock: b.stagelock === true
     };
   }
 
@@ -676,12 +678,13 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
           if (set.stages.indexOf(s) < 0) s = '';
           return s === g.key;
         }).sort(byNumber);
+        if (set.auto && !gi.length && ids.length) return;
         var head = h('div', 'grouphead');
         head.appendChild(h('h4', '', g.title));
         head.appendChild(h('span', 'gcount', String(gi.length)));
         box.appendChild(head);
         if (!gi.length) box.appendChild(h('p', 'hint', 'No bills'));
-        gi.forEach(function (id) { box.appendChild(rowFor(id, g.key ? set.prefix + ':' + g.key : '')); });
+        gi.forEach(function (id) { box.appendChild(rowFor(id, g.key && !set.auto ? set.prefix + ':' + g.key : '')); });
       });
       return;
     }
@@ -707,6 +710,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     $('chkWatch').checked = isWatch(b);
     state.stage = STAGES.indexOf(b.stage) >= 0 ? b.stage : '';
     state.mystage = MY_STAGES.indexOf(b.mystage) >= 0 ? b.mystage : '';
+    state.stagepick = undefined;
     state.dates = JSON.parse(JSON.stringify(b.dates || {}));
     state.amendedto = (b.amendedto || []).slice();
     state.dirty = false;
@@ -719,6 +723,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
   // Build the stage rows (a checkbox plus a date and a time box) once, when the page opens.
   function buildStageRows() {
     STAGE_SETS.forEach(function (set) {
+      if (set.auto) return;
       var list = $(set.list);
       set.stages.forEach(function (name) {
         var key = set.prefix + ':' + name;
@@ -760,10 +765,33 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     });
   }
 
+  // The "My bills" stage: the app moves the bill on its own; the person can pin it by hand or undo a move.
+  function renderMyStage() {
+    var sel = $('myStageSel');
+    if (!sel.options.length) {
+      [['', 'Let the app move it'], ['-', 'No stage']].concat(MY_STAGES.map(function (n) { return [n, n]; })).forEach(function (o) {
+        var op = document.createElement('option');
+        op.value = o[0];
+        op.textContent = o[1];
+        sel.appendChild(op);
+      });
+    }
+    var b = state.selected ? state.bills.get(state.selected) : null;
+    if (!b) return;
+    sel.value = b.stagelock ? (b.mystage || '-') : '';
+    var note = '';
+    if (b.stageauto && b.mystage) note = 'Set by the app: ' + b.mystage + '.';
+    else if (b.stagelock) note = 'You set this. The app will leave it alone.';
+    else note = 'The app moves this bill as it moves in Missouri.';
+    $('myStageNote').textContent = note;
+    $('myStageUndo').hidden = !(b.stageauto && b.stageprev !== b.mystage && b.mystage);
+  }
+
   function renderStage() {
     STAGE_SETS.forEach(function (set) {
       $(set.box).hidden = !$(set.flag).checked;
     });
+    renderMyStage();
     document.querySelectorAll('input[data-name]').forEach(function (cb) {
       var set = STAGE_SETS.filter(function (s) { return s.prefix === cb.getAttribute('data-set'); })[0];
       cb.checked = state[set.field] === cb.getAttribute('data-name');
@@ -1338,12 +1366,16 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
 
   function buildPayload() {
     var b = state.bills.get(state.selected);
-    return {
+    var pick = state.stagepick;
+    state.stagepick = undefined;
+    var out = {
       action: 'save', number: b.number, vote: state.vote, notes: $('notes').value, mydesc: $('myDesc').value, workingwith: $('workWith').value, myabout: aboutToSend(b),
       mine: $('chkMine').checked, committee: $('chkCom').checked, watch: $('chkWatch').checked, stage: state.stage,
-      mystage: state.mystage, dates: JSON.parse(JSON.stringify(state.dates)),
+      dates: JSON.parse(JSON.stringify(state.dates)),
       amendedto: state.amendedto.slice()
     };
+    if (pick !== undefined) out.stagepick = pick;
+    return out;
   }
 
   // Move any unsaved change into the send queue, then start sending.
@@ -1357,6 +1389,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
     var idx = state.queue.length - 1;
     // Replace a waiting save for the same bill, but never the one already being sent.
     if (idx >= (state.saving ? 1 : 0) && state.queue[idx].number === p.number) {
+      if (state.queue[idx].stagepick !== undefined && p.stagepick === undefined) p.stagepick = state.queue[idx].stagepick;
       state.queue[idx] = p;
     } else {
       state.queue.push(p);
@@ -1384,6 +1417,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       renderTabs();
       renderList();
       renderDetail(false);
+      if (state.selected === norm(nb.number)) renderMyStage();
     }).catch(function (err) {
       state.saveErr = true;
       setStat('Not saved');
@@ -1418,6 +1452,14 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
   $('workWith').addEventListener('blur', flush);
   $('chkMine').addEventListener('change', function () { renderStage(); markDirty(); flush(); renderResearch(); });
   $('chkCom').addEventListener('change', function () { renderStage(); markDirty(); flush(); });
+  $('myStageSel').addEventListener('change', function () { state.stagepick = $('myStageSel').value; markDirty(); flush(); });
+  $('myStageUndo').addEventListener('click', function () {
+    var b = state.selected ? state.bills.get(state.selected) : null;
+    if (!b) return;
+    state.stagepick = b.stageprev || '-';
+    markDirty();
+    flush();
+  });
   $('chkWatch').addEventListener('change', function () { markDirty(); flush(); });
   $('amendAdd').addEventListener('submit', addAmended);
   document.querySelectorAll('[data-chamber]').forEach(function (btn) {
