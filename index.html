@@ -277,6 +277,8 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
 .rwv { font-weight: 500; }
 .row > .rgreen { display: block; height: 8px; padding: 0; margin: 0 0 8px; background: #2E8B57; }
 .rtitle { font-size: 15px; padding-bottom: 6px; }
+.rsp { flex: 0 0 auto; margin-left: auto; max-width: 45%; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 !important; }
+.rsp + .rnew { margin-left: 0; }
 </style>
 </head>
 <body>
@@ -669,6 +671,11 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       var bar = h('span', 'rbar');
       bar.appendChild(h('span', 'rbn', b.number));
       if (b.mydesc) bar.appendChild(h('span', 'rbd', b.mydesc));
+      if (state.tab === 'all' && b.sponsor) {
+        // Main sponsor only: drop the party and the co-sponsor count.
+        var sp = b.sponsor.replace(/\. Plus \d+ co-sponsors?\.?$/, '').replace(/\s*\[[^\]]*\]/g, '').trim();
+        if (sp) bar.appendChild(h('span', 'rsp', sp));
+      }
       if (b.changed) bar.appendChild(h('span', 'rnew', 'Updated'));
       btn.appendChild(bar);
       if (state.tab === 'my') myCard(btn, b);
