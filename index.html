@@ -674,7 +674,9 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       if (state.tab === 'all' && b.sponsor) {
         // Main sponsor only: drop the party and the co-sponsor count.
         var sp = b.sponsor.replace(/\. Plus \d+ co-sponsors?\.?$/, '').replace(/\s*\[[^\]]*\]/g, '').trim();
-        if (sp) bar.appendChild(h('span', 'rsp', sp));
+        // Last name only: drop the title (Rep., Sen.) and any Jr., Sr., II, III.
+        var parts = sp.replace(/^(Rep|Sen|Representative|Senator)\.?\s+/i, '').split(/\s+/).filter(function (w) { return !/^(jr|sr|ii|iii|iv)\.?$/i.test(w.replace(/,$/, '')); });
+        if (parts.length) bar.appendChild(h('span', 'rsp', parts[parts.length - 1].replace(/,$/, '')));
       }
       if (b.changed) bar.appendChild(h('span', 'rnew', 'Updated'));
       btn.appendChild(bar);
