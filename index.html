@@ -716,7 +716,7 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       r.appendChild(h('span', 'rval', text));
       btn.appendChild(r);
     }
-    // Top: short overview and who I am working with. Then a green bar. Then the rest.
+    // Just the short overview and who I am working with. Open the bill for the rest.
     var about = b.myabout || b.about;
     if (about) btn.appendChild(h('span', 'rover', about));
     if (b.workingwith) {
@@ -724,32 +724,6 @@ body.split main #backBtn { align-self: flex-start; background: var(--surface); c
       ww.appendChild(h('span', 'rwl', 'Working with: '));
       ww.appendChild(h('span', 'rwv', b.workingwith));
       btn.appendChild(ww);
-    }
-    btn.appendChild(h('span', 'rgreen'));
-    if (b.title) btn.appendChild(h('span', 'rs rtitle', b.title));
-    var chips = h('span', 'rchips');
-    if (b.mystage) chips.appendChild(h('span', 'rchip rs1', b.mystage));
-    var first = norm(b.number).charAt(0);
-    chips.appendChild(h('span', 'rchip', first === 'S' ? 'Senate' : 'House'));
-    if (b.watch) chips.appendChild(h('span', 'rchip', 'Watching'));
-    btn.appendChild(chips);
-    var where = b.where || '', committee = '', action = where;
-    var m = /^Committee: (.*?)\. (Last action .*)$/.exec(where);
-    if (m) { committee = m[1]; action = m[2]; }
-    action = action.replace(/^Last action /, '');
-    row('Last action', action);
-    row('Committee', committee);
-    row('Sponsor', b.sponsor);
-    row('My note', (b.notes || '').split('\n')[0].slice(0, 140));
-    var when = b.updated ? new Date(b.updated) : null;
-    if (when && !isNaN(when)) row('Updated', when.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    if (b.link) {
-      var lk = h('span', 'rrow');
-      var a = h('span', 'rlink', 'Open on house.mo.gov');
-      a.setAttribute('role', 'link');
-      a.addEventListener('click', function (ev) { ev.stopPropagation(); window.open(b.link, '_blank', 'noopener'); });
-      lk.appendChild(a);
-      btn.appendChild(lk);
     }
   }
 
